@@ -1482,12 +1482,29 @@ func (r *StoryRepo) AddUserVocabulary(v *model.UserVocabulary) error {
 	).Scan(&v.ID, &v.Position, &v.AudioURL, &v.CreatedAt)
 }
 
+// ListUserVocabulary also brings each entry's translation, pronunciation and audio clip
+// from the phrase it created in the user's story phrase playlist (the reader reveals and
+// plays the paragraph by them).
 func (r *StoryRepo) ListUserVocabulary(userID string, storyID int) ([]model.UserVocabulary, error) {
 	rows, err := r.db.Query(
-		`SELECT id, user_id, story_id, phrase, position, audio_url, created_at
-		 FROM user_story_vocabulary
-		 WHERE user_id = $1 AND story_id = $2
-		 ORDER BY position ASC`,
+		`SELECT v.id, v.user_id, v.story_id, v.phrase, v.position, v.audio_url, v.created_at,
+		        COALESCE(ph.translation_es, ''), COALESCE(ph.pronunciation_es, ''),
+		        COALESCE(ph.source_audio_url, ''), COALESCE(ph.source_start_ms, 0), COALESCE(ph.source_end_ms, 0)
+		 FROM user_story_vocabulary v
+		 LEFT JOIN LATERAL (
+		     SELECT p.translation_es, p.pronunciation_es, p.source_audio_url, p.source_start_ms, p.source_end_ms
+		     FROM phrases p
+		     JOIN phrase_groups g ON g.id = p.phrase_group_id
+		     JOIN phrase_playlists pp ON pp.id = g.phrase_playlist_id
+		     WHERE pp.user_id = v.user_id
+		       AND pp.story_playlist_id IS NOT NULL
+		       AND p.source_story_id = v.story_id
+		       AND lower(p.text) = lower(v.phrase)
+		     ORDER BY p.id
+		     LIMIT 1
+		 ) ph ON true
+		 WHERE v.user_id = $1 AND v.story_id = $2
+		 ORDER BY v.position ASC`,
 		userID, storyID,
 	)
 	if err != nil {
@@ -1498,7 +1515,8 @@ func (r *StoryRepo) ListUserVocabulary(userID string, storyID int) ([]model.User
 	var list []model.UserVocabulary = []model.UserVocabulary{}
 	for rows.Next() {
 		var v model.UserVocabulary
-		if err := rows.Scan(&v.ID, &v.UserID, &v.StoryID, &v.Phrase, &v.Position, &v.AudioURL, &v.CreatedAt); err != nil {
+		if err := rows.Scan(&v.ID, &v.UserID, &v.StoryID, &v.Phrase, &v.Position, &v.AudioURL, &v.CreatedAt,
+			&v.TranslationES, &v.PronunciationES, &v.SourceAudioURL, &v.SourceStartMs, &v.SourceEndMs); err != nil {
 			return nil, err
 		}
 		list = append(list, v)

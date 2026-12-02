@@ -173,6 +173,13 @@ type UserVocabulary struct {
 	Position  int       `json:"position"`
 	AudioURL  string    `json:"audio_url"`
 	CreatedAt time.Time `json:"created_at"`
+	// From the matching phrase in the user's story phrase playlist; only filled when listing.
+	TranslationES   string `json:"translation_es,omitempty"`
+	PronunciationES string `json:"pronunciation_es,omitempty"`
+	// The phrase's clip inside the paragraph audio, when it has one.
+	SourceAudioURL string `json:"source_audio_url,omitempty"`
+	SourceStartMs  int    `json:"source_start_ms,omitempty"`
+	SourceEndMs    int    `json:"source_end_ms,omitempty"`
 }
 
 type AddUserVocabularyRequest struct {
