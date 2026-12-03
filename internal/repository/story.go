@@ -1604,7 +1604,11 @@ func (r *StoryRepo) ListZen(userID string, playlistID, limit int, sort string) (
 		JOIN categories c ON c.id = s.category_id`
 
 	args := []interface{}{userID}
-	where := []string{"s.status != 'deleted'"}
+	// Only stories the user has reviewed at least once: Zen is for listening to what they already studied.
+	where := []string{
+		"s.status != 'deleted'",
+		"EXISTS (SELECT 1 FROM user_story_reviews ur WHERE ur.story_id = s.id AND ur.user_id = $1)",
+	}
 
 	if playlistID > 0 {
 		query += ` JOIN playlist_stories ps ON ps.story_id = s.id`
